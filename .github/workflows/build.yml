@@ -12,25 +12,30 @@ jobs:
       - name: Checkout Repository
         uses: actions/checkout@v4
 
-      - name: Install Toolchain & Packaging Tools
+      - name: Install Linux Dependencies & Compatibility Libs
         run: |
           sudo apt-get update
-          sudo apt-get install -y clang lld llvm dpkg-dev fakeroot perl git curl unzip
-          sudo curl -fsSL "https://github.com/ProcursusTeam/ldid/releases/latest/download/ldid_linux_x86_64" -o /usr/local/bin/ldid
-          sudo chmod +x /usr/local/bin/ldid
+          sudo apt-get install -y curl git perl unzip xz-utils fakeroot dpkg-dev libtinfo6 libxml2
+          if [ ! -e /usr/lib/x86_64-linux-gnu/libtinfo.so.5 ] && [ -e /usr/lib/x86_64-linux-gnu/libtinfo.so.6 ]; then
+            sudo ln -s /usr/lib/x86_64-linux-gnu/libtinfo.so.6 /usr/lib/x86_64-linux-gnu/libtinfo.so.5
+          fi
 
-      - name: Setup Official Theos & iOS SDKs
+      - name: Install Official Theos & iOS Cross-Toolchain
+        env:
+          THEOS: ${{ runner.temp }}/theos
         run: |
-          git clone --depth=1 --recursive https://github.com/theos/theos.git "$RUNNER_TEMP/theos"
-          git clone --depth=1 https://github.com/theos/sdks.git "$RUNNER_TEMP/sdks"
-          cp -r "$RUNNER_TEMP/sdks/"*.sdk "$RUNNER_TEMP/theos/sdks/"
+          yes "" | bash -c "$(curl -fsSL https://raw.githubusercontent.com/theos/theos/master/bin/install-theos)"
+          if [ -z "$(ls -A "$THEOS/sdks" 2>/dev/null)" ]; then
+            git clone --depth=1 https://github.com/theos/sdks.git "$RUNNER_TEMP/sdks"
+            cp -r "$RUNNER_TEMP/sdks/"*.sdk "$THEOS/sdks/"
+          fi
+          ls -la "$THEOS/sdks"
 
       - name: Compile BrhoTweak Dylib & Deb
         env:
           THEOS: ${{ runner.temp }}/theos
         run: |
-          make clean all FINALPACKAGE=1
-          make package FINALPACKAGE=1 || true
+          make clean package FINALPACKAGE=1 GO_EASY_ON_ME=1
 
       - name: Extract BrhoTweak.dylib & Deb
         run: |
