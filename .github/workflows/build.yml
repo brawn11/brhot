@@ -1,56 +1,41 @@
-name: Build BrhoTweak Dylib & Deb
+name: Build BrhoTweak
 
 on:
   push:
-    branches: [ main, master ]
+    branches: [ main ]
+    paths-ignore:
+      - 'codes.json'
+      - 'index.html'
+      - 'README.md'
   workflow_dispatch:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: macos-latest
     steps:
-      - name: Checkout Repository
+      - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Install Linux Dependencies & Compatibility Libs
+      - name: Install ldid and Theos
         run: |
-          sudo apt-get update
-          sudo apt-get install -y curl git perl unzip xz-utils fakeroot dpkg-dev libtinfo6 libxml2
-          if [ ! -e /usr/lib/x86_64-linux-gnu/libtinfo.so.5 ] && [ -e /usr/lib/x86_64-linux-gnu/libtinfo.so.6 ]; then
-            sudo ln -s /usr/lib/x86_64-linux-gnu/libtinfo.so.6 /usr/lib/x86_64-linux-gnu/libtinfo.so.5
-          fi
+          HOMEBREW_NO_AUTO_UPDATE=1 brew install ldid
+          export THEOS="$HOME/theos"
+          git clone --recursive --depth=1 https://github.com/theos/theos.git "$THEOS"
+          mkdir -p "$THEOS/sdks"
+          ln -s "$(xcrun --sdk iphoneos --show-sdk-path)" "$THEOS/sdks/"
 
-      - name: Install Official Theos & iOS Cross-Toolchain
-        env:
-          THEOS: ${{ runner.temp }}/theos
+      - name: Build Tweak (.dylib)
         run: |
-          yes "" | bash -c "$(curl -fsSL https://raw.githubusercontent.com/theos/theos/master/bin/install-theos)"
-          if [ -z "$(ls -A "$THEOS/sdks" 2>/dev/null)" ]; then
-            git clone --depth=1 https://github.com/theos/sdks.git "$RUNNER_TEMP/sdks"
-            cp -r "$RUNNER_TEMP/sdks/"*.sdk "$THEOS/sdks/"
-          fi
-          ls -la "$THEOS/sdks"
-
-      - name: Compile BrhoTweak Dylib & Deb
-        env:
-          THEOS: ${{ runner.temp }}/theos
-        run: |
-          make clean package FINALPACKAGE=1 GO_EASY_ON_ME=1
-
-      - name: Extract BrhoTweak.dylib & Deb
-        run: |
-          mkdir -p output_dylib
+          export THEOS="$HOME/theos"
+          if [ -f "BrhoTweak_Source/Makefile" ]; then cd BrhoTweak_Source; fi
+          make clean all
+          mkdir -p "$GITHUB_WORKSPACE/output"
           DYLIB_PATH=$(find .theos/obj -name "BrhoTweak.dylib" | head -n 1)
-          if [ -z "$DYLIB_PATH" ]; then
-            echo "BrhoTweak.dylib not found"
-            exit 1
-          fi
-          cp "$DYLIB_PATH" output_dylib/BrhoTweak.dylib
-          find packages -name "*.deb" -exec cp {} output_dylib/ \; || true
-          ls -lh output_dylib/
+          cp "$DYLIB_PATH" "$GITHUB_WORKSPACE/output/BrhoTweak.dylib"
+          ls -lh "$GITHUB_WORKSPACE/output/BrhoTweak.dylib"
 
-      - name: Upload BrhoTweak.dylib & Deb Artifacts
+      - name: Upload BrhoTweak.dylib
         uses: actions/upload-artifact@v4
         with:
-          name: BrhoTweak-VIP-Compiled
-          path: output_dylib/
+          name: BrhoTweak-dylib
+          path: output/BrhoTweak.dylib
