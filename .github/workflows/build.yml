@@ -1,5 +1,3 @@
-mkdir -p .github/workflows
-cat << 'EOF' > .github/workflows/build.yml
 name: Build BrhoTweak Dylib & Deb
 
 on:
@@ -17,11 +15,9 @@ jobs:
       - name: Install Toolchain & Packaging Tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y clang lld dpkg-dev fakeroot perl git curl unzip
-          if ! command -v ldid >/dev/null 2>&1; then
-            sudo curl -fsSL "https://github.com/ProcursusTeam/ldid/releases/latest/download/ldid_linux_x86_64" -o /usr/local/bin/ldid
-            sudo chmod +x /usr/local/bin/ldid
-          fi
+          sudo apt-get install -y clang lld llvm dpkg-dev fakeroot perl git curl unzip
+          sudo curl -fsSL "https://github.com/ProcursusTeam/ldid/releases/latest/download/ldid_linux_x86_64" -o /usr/local/bin/ldid
+          sudo chmod +x /usr/local/bin/ldid
 
       - name: Setup Official Theos & iOS SDKs
         run: |
@@ -53,4 +49,3 @@ jobs:
         with:
           name: BrhoTweak-VIP-Compiled
           path: output_dylib/
-EOF
