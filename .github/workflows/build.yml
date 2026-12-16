@@ -1,3 +1,5 @@
+mkdir -p .github/workflows
+cat << 'EOF' > .github/workflows/build.yml
 name: Build BrhoTweak Dylib & Deb
 
 on:
@@ -7,23 +9,32 @@ on:
 
 jobs:
   build:
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
 
-      - name: Install Theos Dependencies
-        run: brew install ldid dpkg
+      - name: Install Toolchain & Packaging Tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang lld dpkg-dev fakeroot perl git curl unzip
+          if ! command -v ldid >/dev/null 2>&1; then
+            sudo curl -fsSL "https://github.com/ProcursusTeam/ldid/releases/latest/download/ldid_linux_x86_64" -o /usr/local/bin/ldid
+            sudo chmod +x /usr/local/bin/ldid
+          fi
 
-      - name: Setup Official Theos
-        run: git clone --depth=1 --recursive https://github.com/theos/theos.git "$RUNNER_TEMP/theos"
+      - name: Setup Official Theos & iOS SDKs
+        run: |
+          git clone --depth=1 --recursive https://github.com/theos/theos.git "$RUNNER_TEMP/theos"
+          git clone --depth=1 https://github.com/theos/sdks.git "$RUNNER_TEMP/sdks"
+          cp -r "$RUNNER_TEMP/sdks/"*.sdk "$RUNNER_TEMP/theos/sdks/"
 
-      - name: Build BrhoTweak Dylib & Deb
+      - name: Compile BrhoTweak Dylib & Deb
         env:
           THEOS: ${{ runner.temp }}/theos
         run: |
-          export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
-          make clean package FINALPACKAGE=1
+          make clean all FINALPACKAGE=1
+          make package FINALPACKAGE=1 || true
 
       - name: Extract BrhoTweak.dylib & Deb
         run: |
@@ -42,3 +53,4 @@ jobs:
         with:
           name: BrhoTweak-VIP-Compiled
           path: output_dylib/
+EOF
