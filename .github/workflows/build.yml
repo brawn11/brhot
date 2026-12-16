@@ -27,10 +27,22 @@ jobs:
       - name: Build Tweak (.dylib)
         run: |
           export THEOS="$HOME/theos"
-          if [ -f "BrhoTweak_Source/Makefile" ]; then cd BrhoTweak_Source; fi
-          make clean all
+          MAKEFILE_PATH=$(find . -maxdepth 3 -name "Makefile" | head -n 1)
+          if [ -z "$MAKEFILE_PATH" ]; then
+            echo "ERROR: Makefile not found in repository!"
+            ls -la
+            exit 1
+          fi
+          cd "$(dirname "$MAKEFILE_PATH")"
+          echo "Building from: $(pwd)"
+          ls -la
+          make clean all messages=yes
           mkdir -p "$GITHUB_WORKSPACE/output"
           DYLIB_PATH=$(find .theos/obj -name "BrhoTweak.dylib" | head -n 1)
+          if [ -z "$DYLIB_PATH" ]; then
+            echo "ERROR: BrhoTweak.dylib was not generated!"
+            exit 1
+          fi
           cp "$DYLIB_PATH" "$GITHUB_WORKSPACE/output/BrhoTweak.dylib"
           ls -lh "$GITHUB_WORKSPACE/output/BrhoTweak.dylib"
 
