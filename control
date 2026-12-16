@@ -1,0 +1,9 @@
+Package: com.brho.tweak
+Name: BrhoTweak
+Version: 2.2.0
+Architecture: iphoneos-arm
+Description: BRHO VIP Welcome Banner & High-Accuracy Supabase App Visitor Analytics (@xx1422).
+Maintainer: brho <https://t.me/xx1422>
+Author: brho (@xx1422)
+Section: Tweaks
+Depends: mobilesubstrate (>= 0.9.5000)

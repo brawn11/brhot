@@ -1,0 +1,31 @@
+name: Build BrhoTweak Dylib & Deb
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Build Rootful & Rootless Dylibs with Theos
+        uses: asdfugil/theos-action@v1
+        with:
+          args: clean package
+
+      - name: Extract Standalone BrhoTweak.dylib
+        run: |
+          mkdir -p output_dylib
+          find .theos/obj -name "BrhoTweak.dylib" -exec cp {} output_dylib/BrhoTweak.dylib \;
+          find packages -name "*.deb" -exec cp {} output_dylib/ \;
+          ls -la output_dylib/
+
+      - name: Upload BrhoTweak.dylib & Deb Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: BrhoTweak-VIP-Compiled
+          path: output_dylib/
