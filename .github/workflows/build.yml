@@ -7,22 +7,35 @@ on:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: macos-latest
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
 
-      - name: Build Rootful & Rootless Dylibs with Theos
-        uses: asdfugil/theos-action@v1
-        with:
-          args: clean package
+      - name: Install Theos Dependencies
+        run: brew install ldid dpkg
 
-      - name: Extract Standalone BrhoTweak.dylib
+      - name: Setup Official Theos
+        run: git clone --depth=1 --recursive https://github.com/theos/theos.git "$RUNNER_TEMP/theos"
+
+      - name: Build BrhoTweak Dylib & Deb
+        env:
+          THEOS: ${{ runner.temp }}/theos
+        run: |
+          export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
+          make clean package FINALPACKAGE=1
+
+      - name: Extract BrhoTweak.dylib & Deb
         run: |
           mkdir -p output_dylib
-          find .theos/obj -name "BrhoTweak.dylib" -exec cp {} output_dylib/BrhoTweak.dylib \;
-          find packages -name "*.deb" -exec cp {} output_dylib/ \;
-          ls -la output_dylib/
+          DYLIB_PATH=$(find .theos/obj -name "BrhoTweak.dylib" | head -n 1)
+          if [ -z "$DYLIB_PATH" ]; then
+            echo "BrhoTweak.dylib not found"
+            exit 1
+          fi
+          cp "$DYLIB_PATH" output_dylib/BrhoTweak.dylib
+          find packages -name "*.deb" -exec cp {} output_dylib/ \; || true
+          ls -lh output_dylib/
 
       - name: Upload BrhoTweak.dylib & Deb Artifacts
         uses: actions/upload-artifact@v4
