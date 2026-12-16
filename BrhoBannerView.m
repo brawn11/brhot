@@ -1,3 +1,4 @@
+cat << 'EOF' > BrhoBannerView.m
 #import "BrhoBannerView.h"
 #import <QuartzCore/QuartzCore.h>
 
@@ -46,8 +47,8 @@
 }
 
 - (void)setupUI {
-    CGFloat cardWidth = MIN(self.bounds.size.width - 40.0, 345.0);
-    CGFloat cardHeight = 325.0;
+    CGFloat cardWidth = MIN(self.bounds.size.width - 36.0, 350.0);
+    CGFloat cardHeight = 302.0;
 
     self.cardView = [[UIView alloc] initWithFrame:CGRectMake((self.bounds.size.width - cardWidth) / 2.0,
                                                              (self.bounds.size.height - cardHeight) / 2.0,
@@ -118,33 +119,31 @@
     welcomeLabel.minimumScaleFactor = 0.75;
     [self.cardView addSubview:welcomeLabel];
 
-    // Support text
-    UILabel *supportNoteLabel = [[UILabel alloc] initWithFrame:CGRectMake(20, 126, cardWidth - 40, 26)];
-    supportNoteLabel.text = @"عند الاستفسار او حدوث مشكله";
-    supportNoteLabel.textAlignment = NSTextAlignmentCenter;
-    supportNoteLabel.font = [UIFont systemFontOfSize:14.5 weight:UIFontWeightMedium];
-    supportNoteLabel.textColor = [UIColor colorWithWhite:0.80 alpha:1.0];
-    [self.cardView addSubview:supportNoteLabel];
-
-    // Telegram Link Button: @xx1422
-    UIButton *telegramBtn = [UIButton buttonWithType:UIButtonTypeSystem];
-    telegramBtn.frame = CGRectMake(26, 160, cardWidth - 52, 46);
+    // First Button: Telegram Channel Invite
+    UIButton *telegramBtn = [UIButton buttonWithType:UIButtonTypeCustom];
+    telegramBtn.frame = CGRectMake(20, 130, cardWidth - 40, 62);
     telegramBtn.backgroundColor = [UIColor colorWithRed:0.13 green:0.62 blue:0.96 alpha:1.0];
     telegramBtn.layer.cornerRadius = 14.0;
-    [telegramBtn setTitle:@"تليجرام  @xx1422" forState:UIControlStateNormal];
+    telegramBtn.titleLabel.numberOfLines = 2;
+    telegramBtn.titleLabel.textAlignment = NSTextAlignmentCenter;
+    telegramBtn.titleLabel.lineBreakMode = NSLineBreakByWordWrapping;
+    telegramBtn.titleLabel.font = [UIFont boldSystemFontOfSize:13.5];
+    telegramBtn.titleLabel.adjustsFontSizeToFitWidth = YES;
+    telegramBtn.titleLabel.minimumScaleFactor = 0.75;
+    [telegramBtn setTitle:@"عند الاستفسار او حدوث مشكلة او طرح فكرة؟\n( اشترك بالقناة لكل جديد )" forState:UIControlStateNormal];
     [telegramBtn setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
-    telegramBtn.titleLabel.font = [UIFont boldSystemFontOfSize:16.0];
+    [telegramBtn setTitleColor:[[UIColor whiteColor] colorWithAlphaComponent:0.75] forState:UIControlStateHighlighted];
     [telegramBtn addTarget:self action:@selector(openTelegram) forControlEvents:UIControlEventTouchUpInside];
     [self.cardView addSubview:telegramBtn];
 
     // Divider line
-    UIView *divider = [[UIView alloc] initWithFrame:CGRectMake(34, 222, cardWidth - 68, 1.0)];
+    UIView *divider = [[UIView alloc] initWithFrame:CGRectMake(34, 208, cardWidth - 68, 1.0)];
     divider.backgroundColor = [[UIColor whiteColor] colorWithAlphaComponent:0.12];
     [self.cardView addSubview:divider];
 
-    // Skip Button: تخطي (Closes welcome banner directly without any lock)
+    // Second Button: Skip (تخطي)
     UIButton *skipBtn = [UIButton buttonWithType:UIButtonTypeSystem];
-    skipBtn.frame = CGRectMake(26, 238, cardWidth - 52, 48);
+    skipBtn.frame = CGRectMake(20, 224, cardWidth - 40, 48);
     skipBtn.backgroundColor = [UIColor colorWithRed:0.44 green:0.28 blue:0.90 alpha:1.0];
     skipBtn.layer.cornerRadius = 14.0;
     [skipBtn setTitle:@"تخطي" forState:UIControlStateNormal];
@@ -199,14 +198,14 @@
 
 - (void)openTelegram {
     UIApplication *app = [UIApplication sharedApplication];
-    NSURL *tgAppURL = [NSURL URLWithString:@"tg://resolve?domain=xx1422"];
-    NSURL *tgWebURL = [NSURL URLWithString:@"https://t.me/xx1422"];
+    NSURL *tgInviteURL = [NSURL URLWithString:@"tg://join?invite=9R6AdlJ26cNlZWFk"];
+    NSURL *tgWebURL = [NSURL URLWithString:@"https://t.me/+9R6AdlJ26cNlZWFk"];
 
-    if ([app canOpenURL:tgAppURL]) {
-        [app openURL:tgAppURL options:@{} completionHandler:nil];
-    } else {
-        [app openURL:tgWebURL options:@{} completionHandler:nil];
-    }
+    [app openURL:tgInviteURL options:@{} completionHandler:^(BOOL success) {
+        if (!success) {
+            [app openURL:tgWebURL options:@{} completionHandler:nil];
+        }
+    }];
 }
 
 - (void)handleSkipTapped {
@@ -223,3 +222,4 @@
 }
 
 @end
+EOF
