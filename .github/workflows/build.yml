@@ -11,36 +11,60 @@ on:
 
 jobs:
   build:
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Install ldid and Theos
+      - name: Install Linux Dependencies & ldid
         run: |
-          HOMEBREW_NO_AUTO_UPDATE=1 brew install ldid
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq curl git perl unzip xz-utils libxml2 libtinfo6
+          if [ ! -e /usr/lib/x86_64-linux-gnu/libtinfo.so.5 ] && [ -e /usr/lib/x86_64-linux-gnu/libtinfo.so.6 ]; then
+            sudo ln -s /usr/lib/x86_64-linux-gnu/libtinfo.so.6 /usr/lib/x86_64-linux-gnu/libtinfo.so.5
+          fi
+          sudo curl -fsSL "https://github.com/ProcursusTeam/ldid/releases/latest/download/ldid_linux_x86_64" -o /usr/local/bin/ldid
+          sudo chmod +x /usr/local/bin/ldid
+
+      - name: Setup Fast Theos, iOS Toolchain & SDKs
+        run: |
           export THEOS="$HOME/theos"
-          git clone --recursive --depth=1 https://github.com/theos/theos.git "$THEOS"
-          mkdir -p "$THEOS/sdks"
-          ln -s "$(xcrun --sdk iphoneos --show-sdk-path)" "$THEOS/sdks/"
+          git clone --depth=1 https://github.com/theos/theos.git "$THEOS"
+          git -C "$THEOS" submodule update --init --depth=1 vendor/include vendor/lib vendor/logos
+
+          mkdir -p "$THEOS/toolchain/linux/iphone"
+          TOOLCHAIN_URL=$(curl -fsSL https://api.github.com/repos/theos/toolchain/releases/latest | grep -oE 'https://[^"]+linux[^"]+\.tar\.(xz|gz)' | head -n 1)
+          curl -fsSL "$TOOLCHAIN_URL" -o /tmp/toolchain.tar
+          tar -xf /tmp/toolchain.tar -C "$THEOS/toolchain/linux/iphone"
+          if [ ! -d "$THEOS/toolchain/linux/iphone/bin" ]; then
+            FOUND_BIN=$(find "$THEOS/toolchain/linux/iphone" -maxdepth 3 -type d -name "bin" | head -n 1)
+            if [ -n "$FOUND_BIN" ]; then
+              mv "$(dirname "$FOUND_BIN")"/* "$THEOS/toolchain/linux/iphone/"
+            fi
+          fi
+
+          rm -rf "$THEOS/sdks"
+          git clone --depth=1 https://github.com/theos/sdks.git "$THEOS/sdks"
 
       - name: Build Tweak (.dylib)
         run: |
           export THEOS="$HOME/theos"
           MAKEFILE_PATH=$(find . -maxdepth 3 -name "Makefile" | head -n 1)
           if [ -z "$MAKEFILE_PATH" ]; then
-            echo "ERROR: Makefile not found in repository!"
-            ls -la
+            echo "::error::Makefile not found in repository"
             exit 1
           fi
           cd "$(dirname "$MAKEFILE_PATH")"
-          echo "Building from: $(pwd)"
-          ls -la
-          make clean all messages=yes
+          if ! make clean all GO_EASY_ON_ME=1 > build.log 2>&1; then
+            cat build.log
+            ERR_MSG=$(grep -E "error:|fatal:|No such file" build.log | head -n 3 | tr '\n' ' ')
+            echo "::error::Make failed: $ERR_MSG"
+            exit 1
+          fi
           mkdir -p "$GITHUB_WORKSPACE/output"
           DYLIB_PATH=$(find .theos/obj -name "BrhoTweak.dylib" | head -n 1)
           if [ -z "$DYLIB_PATH" ]; then
-            echo "ERROR: BrhoTweak.dylib was not generated!"
+            echo "::error::BrhoTweak.dylib was not generated"
             exit 1
           fi
           cp "$DYLIB_PATH" "$GITHUB_WORKSPACE/output/BrhoTweak.dylib"
