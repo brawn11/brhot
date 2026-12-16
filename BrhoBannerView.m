@@ -1,4 +1,3 @@
-cat << 'EOF' > BrhoBannerView.m
 #import "BrhoBannerView.h"
 #import <QuartzCore/QuartzCore.h>
 
@@ -16,6 +15,7 @@ cat << 'EOF' > BrhoBannerView.m
 
     for (UIView *sub in window.subviews) {
         if ([sub isKindOfClass:[BrhoBannerView class]]) {
+            [window bringSubviewToFront:sub];
             return;
         }
     }
@@ -48,7 +48,7 @@ cat << 'EOF' > BrhoBannerView.m
 
 - (void)setupUI {
     CGFloat cardWidth = MIN(self.bounds.size.width - 36.0, 350.0);
-    CGFloat cardHeight = 302.0;
+    CGFloat cardHeight = 304.0;
 
     self.cardView = [[UIView alloc] initWithFrame:CGRectMake((self.bounds.size.width - cardWidth) / 2.0,
                                                              (self.bounds.size.height - cardHeight) / 2.0,
@@ -121,7 +121,7 @@ cat << 'EOF' > BrhoBannerView.m
 
     // First Button: Telegram Channel Invite
     UIButton *telegramBtn = [UIButton buttonWithType:UIButtonTypeCustom];
-    telegramBtn.frame = CGRectMake(20, 130, cardWidth - 40, 62);
+    telegramBtn.frame = CGRectMake(20, 130, cardWidth - 40, 64);
     telegramBtn.backgroundColor = [UIColor colorWithRed:0.13 green:0.62 blue:0.96 alpha:1.0];
     telegramBtn.layer.cornerRadius = 14.0;
     telegramBtn.titleLabel.numberOfLines = 2;
@@ -137,13 +137,13 @@ cat << 'EOF' > BrhoBannerView.m
     [self.cardView addSubview:telegramBtn];
 
     // Divider line
-    UIView *divider = [[UIView alloc] initWithFrame:CGRectMake(34, 208, cardWidth - 68, 1.0)];
+    UIView *divider = [[UIView alloc] initWithFrame:CGRectMake(34, 210, cardWidth - 68, 1.0)];
     divider.backgroundColor = [[UIColor whiteColor] colorWithAlphaComponent:0.12];
     [self.cardView addSubview:divider];
 
     // Second Button: Skip (تخطي)
     UIButton *skipBtn = [UIButton buttonWithType:UIButtonTypeSystem];
-    skipBtn.frame = CGRectMake(20, 224, cardWidth - 40, 48);
+    skipBtn.frame = CGRectMake(20, 226, cardWidth - 40, 48);
     skipBtn.backgroundColor = [UIColor colorWithRed:0.44 green:0.28 blue:0.90 alpha:1.0];
     skipBtn.layer.cornerRadius = 14.0;
     [skipBtn setTitle:@"تخطي" forState:UIControlStateNormal];
@@ -151,6 +151,15 @@ cat << 'EOF' > BrhoBannerView.m
     skipBtn.titleLabel.font = [UIFont boldSystemFontOfSize:17.0];
     [skipBtn addTarget:self action:@selector(handleSkipTapped) forControlEvents:UIControlEventTouchUpInside];
     [self.cardView addSubview:skipBtn];
+}
+
+- (void)layoutSubviews {
+    [super layoutSubviews];
+    if (self.cardView) {
+        self.gradientLayer.frame = self.cardView.bounds;
+        self.borderLayer.path = [UIBezierPath bezierPathWithRoundedRect:CGRectInset(self.cardView.bounds, 1.5, 1.5)
+                                                           cornerRadius:25.0].CGPath;
+    }
 }
 
 - (void)setupStarParticles {
@@ -222,4 +231,3 @@ cat << 'EOF' > BrhoBannerView.m
 }
 
 @end
-EOF

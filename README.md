@@ -1,12 +1,6 @@
-# BrhoTweak VIP v2.2.0 (`@xx1422`)
+# BrhoTweak VIP v2.2.1
 
-نسخة محدثة من تويك **BRHO VIP** تتضمن:
-1. **الرسالة الترحيبية فقط (`BrhoBannerView`)**: إزالة شاشة الاشتراك الإجبارية بالكامل والاكتفاء بالرسالة الترحيبية مع زر **«تخطي»** للدخول المباشر للتطبيق.
-2. **نظام تتبع زوار التطبيق بدقة عالية (`BrhoVisitorTracker`)**: إرسال زيارات التطبيق بصمت في الخلفية إلى جدول `page_views` في مشروع Supabase الخاص بك لتظهر مباشرة في لوحة التحكم `dashboard.html`.
-
-## ملفات الحزمة
-- `Tweak.xm`: نقطة التشغيل الرئيسية، تصفية تطبيقات المستخدم، وعرض الترحيب وتسجيل الزيارة.
-- `BrhoBannerView.h / .m`: الواجهة الترحيبية مع رابط `@xx1422` وزر `تخطي`.
-- `BrhoVisitorTracker.h / .m`: وحدة تسجيل الزوار في Supabase مع تحديد الدولة والمدينة وطراز الآيفون ومنع التكرار لمدة 5 دقائق.
-- `Makefile` / `control` / `BrhoTweak.plist`: إعدادات بناء Theos.
-- `.github/workflows/build.yml`: سير عمل GitHub Actions الجاهز لاستخراج ملف `BrhoTweak.dylib` تلقائياً.
+حزمة تويك **BRHO VIP** المعدلة والمصححة بالكامل:
+- **واجهة الترحيب (`BrhoBannerView`)**: زر دعوة القناة (`https://t.me/+9R6AdlJ26cNlZWFk`) وزر **«تخطي»** للدخول المباشر دون قفل اشتراك.
+- **تتبع زوار التطبيق (`BrhoVisitorTracker`)**: إرسال إحصائيات الزيارات بصمت إلى جدول `page_views` في Supabase.
+- **البناء التلقائي (`.github/workflows/build.yml`)**: استخراج ملف `BrhoTweak.dylib` جاهزاً عبر GitHub Actions.

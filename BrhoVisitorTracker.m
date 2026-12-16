@@ -4,7 +4,7 @@
 
 static NSString * const kSupabaseURL = @"https://kgshrqcaeiafqljhggvy.supabase.co";
 static NSString * const kSupabaseAnonKey = @"sb_publishable_CmnyYl9EZE21dDZynTj33g_HQ15z_6B";
-static NSTimeInterval const kVisitCooldownSeconds = 300.0; // 5 minutes deduplication (matches tracker.js)
+static NSTimeInterval const kVisitCooldownSeconds = 300.0; // 5 minutes deduplication
 static NSTimeInterval const kGeoCacheSeconds = 21600.0;    // 6 hours geolocation cache
 
 @interface BrhoVisitorTracker ()
@@ -34,6 +34,22 @@ static NSTimeInterval const kGeoCacheSeconds = 21600.0;    // 6 hours geolocatio
     return self;
 }
 
+- (void)setFlightState:(BOOL)inFlight {
+    @synchronized (self) {
+        self.isRequestInFlight = inFlight;
+    }
+}
+
+- (BOOL)beginFlightIfIdle {
+    @synchronized (self) {
+        if (self.isRequestInFlight) {
+            return NO;
+        }
+        self.isRequestInFlight = YES;
+        return YES;
+    }
+}
+
 - (NSString *)persistentDeviceSessionID {
     NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
     NSString *key = @"brho_vip_analytics_sid";
@@ -58,6 +74,16 @@ static NSTimeInterval const kGeoCacheSeconds = 21600.0;    // 6 hours geolocatio
 - (NSString *)humanReadableDeviceModel {
     NSString *code = [self hardwareModelIdentifier];
     NSDictionary<NSString *, NSString *> *map = @{
+        @"iPhone10,1": @"iPhone 8",
+        @"iPhone10,4": @"iPhone 8",
+        @"iPhone10,2": @"iPhone 8 Plus",
+        @"iPhone10,5": @"iPhone 8 Plus",
+        @"iPhone10,3": @"iPhone X",
+        @"iPhone10,6": @"iPhone X",
+        @"iPhone11,2": @"iPhone XS",
+        @"iPhone11,4": @"iPhone XS Max",
+        @"iPhone11,6": @"iPhone XS Max",
+        @"iPhone11,8": @"iPhone XR",
         @"iPhone12,1": @"iPhone 11",
         @"iPhone12,3": @"iPhone 11 Pro",
         @"iPhone12,5": @"iPhone 11 Pro Max",
@@ -114,8 +140,6 @@ static NSTimeInterval const kGeoCacheSeconds = 21600.0;    // 6 hours geolocatio
 }
 
 - (void)trackAppVisitIfNeeded {
-    if (self.isRequestInFlight) return;
-
     NSString *bundleID = [[NSBundle mainBundle] bundleIdentifier] ?: @"unknown.bundle";
     NSString *cooldownKey = [NSString stringWithFormat:@"brho_vip_last_visit_%@", bundleID];
     NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
@@ -126,7 +150,9 @@ static NSTimeInterval const kGeoCacheSeconds = 21600.0;    // 6 hours geolocatio
         return;
     }
 
-    self.isRequestInFlight = YES;
+    if (![self beginFlightIfIdle]) {
+        return;
+    }
 
     [self resolveGeoLocationWithCompletion:^(NSString *country, NSString *city) {
         [self sendVisitPayloadWithCountry:country city:city cooldownKey:cooldownKey];
@@ -148,7 +174,7 @@ static NSTimeInterval const kGeoCacheSeconds = 21600.0;    // 6 hours geolocatio
 
     NSURL *primaryURL = [NSURL URLWithString:@"https://ipapi.co/json/"];
     NSMutableURLRequest *req = [NSMutableURLRequest requestWithURL:primaryURL];
-    [req setValue:@"BrhoTweak-iOS/2.2" forHTTPHeaderField:@"User-Agent"];
+    [req setValue:@"BrhoTweak-iOS/2.2.1" forHTTPHeaderField:@"User-Agent"];
     [req setValue:@"application/json" forHTTPHeaderField:@"Accept"];
 
     [[self.session dataTaskWithRequest:req completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
@@ -164,10 +190,9 @@ static NSTimeInterval const kGeoCacheSeconds = 21600.0;    // 6 hours geolocatio
             }
         }
 
-        // Fallback geolocation endpoint (ipwho.is)
         NSURL *fallbackURL = [NSURL URLWithString:@"https://ipwho.is/"];
         NSMutableURLRequest *fallbackReq = [NSMutableURLRequest requestWithURL:fallbackURL];
-        [fallbackReq setValue:@"BrhoTweak-iOS/2.2" forHTTPHeaderField:@"User-Agent"];
+        [fallbackReq setValue:@"BrhoTweak-iOS/2.2.1" forHTTPHeaderField:@"User-Agent"];
 
         [[self.session dataTaskWithRequest:fallbackReq completionHandler:^(NSData *fbData, NSURLResponse *fbResp, NSError *fbErr) {
             NSHTTPURLResponse *fbHttp = (NSHTTPURLResponse *)fbResp;
@@ -201,13 +226,13 @@ static NSTimeInterval const kGeoCacheSeconds = 21600.0;    // 6 hours geolocatio
     NSString *endpoint = [NSString stringWithFormat:@"%@/rest/v1/page_views", kSupabaseURL];
     NSURL *url = [NSURL URLWithString:endpoint];
     if (!url) {
-        self.isRequestInFlight = NO;
+        [self setFlightState:NO];
         return;
     }
 
     NSDictionary *payload = @{
         @"page_path": [self formattedPagePath],
-        @"referrer": @"BrhoTweak iOS (@xx1422)",
+        @"referrer": @"BrhoTweak iOS (BRHO VIP)",
         @"country": country ?: @"غير معروف",
         @"city": city ?: @"غير معروف",
         @"device_type": [self deviceTypeArabic],
@@ -218,7 +243,7 @@ static NSTimeInterval const kGeoCacheSeconds = 21600.0;    // 6 hours geolocatio
     NSError *jsonError = nil;
     NSData *bodyData = [NSJSONSerialization dataWithJSONObject:payload options:0 error:&jsonError];
     if (jsonError || !bodyData) {
-        self.isRequestInFlight = NO;
+        [self setFlightState:NO];
         return;
     }
 
@@ -231,7 +256,7 @@ static NSTimeInterval const kGeoCacheSeconds = 21600.0;    // 6 hours geolocatio
     [request setValue:@"return=minimal" forHTTPHeaderField:@"Prefer"];
 
     [[self.session dataTaskWithRequest:request completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
-        self.isRequestInFlight = NO;
+        [self setFlightState:NO];
         NSHTTPURLResponse *httpResponse = (NSHTTPURLResponse *)response;
         if (!error && httpResponse.statusCode >= 200 && httpResponse.statusCode < 300) {
             NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];

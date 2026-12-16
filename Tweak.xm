@@ -16,14 +16,15 @@ static BOOL BrhoIsEligibleUserApp(void) {
         return NO;
     }
 
-    // Exclude SpringBoard and core Apple system UI daemons
     NSArray<NSString *> *excludedPrefixes = @[
         @"com.apple.springboard",
         @"com.apple.backboardd",
         @"com.apple.Sharing",
         @"com.apple.Spotlight",
         @"com.apple.InCallService",
-        @"com.apple.ScreenshotServicesService"
+        @"com.apple.ScreenshotServicesService",
+        @"com.apple.CoreAuthUI",
+        @"com.apple.SafariViewService"
     ];
 
     for (NSString *prefix in excludedPrefixes) {
@@ -47,6 +48,11 @@ static UIWindow *BrhoActiveKeyWindow(void) {
                         return window;
                     }
                 }
+                for (UIWindow *window in windowScene.windows) {
+                    if (!window.hidden && window.windowLevel == UIWindowLevelNormal) {
+                        return window;
+                    }
+                }
                 if (windowScene.windows.firstObject) {
                     return windowScene.windows.firstObject;
                 }
@@ -62,20 +68,30 @@ static UIWindow *BrhoActiveKeyWindow(void) {
 #pragma clang diagnostic pop
 }
 
+static void BrhoPresentWelcomeBannerWithRetry(NSInteger attempt) {
+    if (gBannerShownThisLaunch) return;
+
+    UIWindow *window = BrhoActiveKeyWindow();
+    if (window) {
+        gBannerShownThisLaunch = YES;
+        [BrhoBannerView showInWindow:window onSkipTapped:nil];
+    } else if (attempt < 4) {
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.6 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+            BrhoPresentWelcomeBannerWithRetry(attempt + 1);
+        });
+    }
+}
+
 static void BrhoHandleAppBecameActive(void) {
     if (!BrhoIsEligibleUserApp()) return;
 
-    // 1. Silently track visitor in Supabase (with 5-minute deduplication)
+    // 1. Silently register visit in Supabase (with 5-minute cooldown)
     [[BrhoVisitorTracker sharedTracker] trackAppVisitIfNeeded];
 
-    // 2. Show welcome banner once per cold app launch (no subscription lock)
+    // 2. Show welcome banner once per cold app launch
     if (!gBannerShownThisLaunch) {
-        gBannerShownThisLaunch = YES;
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.45 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-            UIWindow *window = BrhoActiveKeyWindow();
-            if (window) {
-                [BrhoBannerView showInWindow:window onSkipTapped:nil];
-            }
+            BrhoPresentWelcomeBannerWithRetry(0);
         });
     }
 }
